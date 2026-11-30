@@ -137,6 +137,7 @@ def loopkup_reservation():
                         """
                         SELECT
                             r.reservationID,
+                            c.Name,
                             r.partySize,
                             r.reservation_time,
                             r.tableID
@@ -151,11 +152,12 @@ def loopkup_reservation():
                     rows=cursor.fetchall()
         reservations = [{
             "reservation_id" : row[0],
-            "party_size": row[1],
-            "reservation_time" : row[2].isoformat(
+            "customer_name": row[1],
+            "party_size": row[2],
+            "reservation_time" : row[3].isoformat(
                 timespec = "minutes"
             ),
-            "table_id": row[3],
+            "table_id": row[4],
         }
         for row in rows
         ]
