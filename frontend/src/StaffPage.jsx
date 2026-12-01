@@ -131,7 +131,7 @@ function StaffPage() {
 
     async function loadWaitlist() {
       try {
-        const response = await fetch("http://localhost:5000/api/waitlist", {
+        const response = await fetch("http://localhost:5000/api/staff/waitlist", {
           signal: controller.signal,
           cache: "no-store",
         });
