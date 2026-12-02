@@ -225,14 +225,14 @@ def get_waitlist():
                 if row[5] is not None
                 else None
             ),
-            "assigned_table" : row[6]
+            "table_id" : row[6]
         }
         for row in rows
         
     ]
 
         response=jsonify({"waitlist" : entries})
-        response.headers["Cache-Control"] = "no=store"
+        response.headers["Cache-Control"] = "no-store"
 
         return response,200
     except pyodbc.Error:
@@ -245,19 +245,92 @@ def get_waitlist():
         }),500
 
 
+# GET /api/waitlist/<waitlist_id>/status
+# Allows customers to check their waitlist status
+
+@waitlist_bp.route("/api/waitlist/<int:waitlist_id>/status", methods = ["GET"])
+def get_waitlist_status(waitlist_id):
+    try:
+        with closing(get_connection()) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(
+                    """
+                    SELECT status
+                    FROM dbo.waitlist
+                    WHERE waitlistID = ?
+                    """,
+                    (waitlist_id,),
+                )
+
+                entry = cursor.fetchone()
+
+        if entry is None:
+            return jsonify({
+                "error": "Waitlist entry not found"
+            }), 404
+
+        response = jsonify({
+            "status": entry[0]
+        })
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response, 200
+
+    except pyodbc.Error:
+        current_app.logger.exception(
+            "Unable to check waitlist status"
+        )
+
+        return jsonify({
+            "error": "Unable to check waitlist status"
+        }), 500
+
 # TODO (Alejandro): Cancel a waitlist entry
 # PATCH /api/waitlist/<waitlist_id>/cancel
 # Change the status to "cancelled"
 
-@waitlist_bp.route("/<waitlist_id>/cancel", methods = ["PATCH"])
+@waitlist_bp.route("/api/waitlist/<int:waitlist_id>/cancel", methods = ["PATCH"])
 def cancel_waitlist_entry(waitlist_id):
-    
-    for entry in waitlist:
-        if entry["waitlist_id"] == waitlist_id:
-            entry["status"] = "cancelled"
-            return jsonify(entry), 200
-        
-    return jsonify({"error": "Waitlist entry not found"}), 404
+    try:
+        with closing(get_connection()) as connection:
+            connection.autocommit = False
+
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(
+                    """
+                    UPDATE dbo.waitlist
+                    SET status = 'cancelled'
+                    WHERE waitlistID = ?
+                        AND status = 'waiting'
+                        AND reservationID IS NULL
+                    """,
+                    (waitlist_id,),
+                )
+
+                if cursor.rowcount != 1:
+                    connection.rollback()
+
+                    return jsonify({
+                        "error": "Waitlist entry not found or cannot be cancelled"
+                    }), 409
+
+            connection.commit()
+
+        return jsonify({
+            "message": "Waitlist entry cancelled successfully.",
+            "waitlist_id": waitlist_id,
+            "status": "cancelled"
+        }), 200
+
+    except pyodbc.Error:
+        current_app.logger.exception(
+            "Unable to cancel waitlist entry"
+        )
+
+        return jsonify({
+            "error": "Unable to cancel waitlist entry"
+        }), 500
 
 
 # TODO (Alejandro): Assign a table to a waiting customer
@@ -288,25 +361,93 @@ def assign_table(waitlist_id):
 # POST /api/waitlist/<waitlist_id>/notify
 # Use the notification function from notifications.py
 
-@waitlist_bp.route("/<waitlist_id>/notify", methods = ["POST"])
+@waitlist_bp.route("/<int:waitlist_id>/notify", methods = ["POST"])
 def notify_waitlisted_customer(waitlist_id):
-    for entry in waitlist:
-        if entry["waitlist_id"] == waitlist_id:
-            if entry["table_id"] is None:
-                return jsonify({"error": "No table assigned"}), 400
-            
-            # call notification
-            success = notify_customer(
-                entry["customer_name"],
-                entry["customer_phone"]
-            )
+    try:
+        with closing(get_connection()) as connection:
+            connection.autocommit = False
 
-            #if success then change status to notified
-            if success:
-                entry["status"] = "notified"
-                return jsonify(entry), 200
-            
-            # internal server error
-            return jsonify({"error": "Notification failed"}), 500
-        
-    return jsonify({"error": "Waitlist entry not found"}), 404
+            with closing(connection.cursor()) as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                        c.Name,
+                        c.Phone,
+                        w.status,
+                        r.tableID
+                    FROM dbo.waitlist AS w
+                    JOIN dbo.customer AS c
+                        ON c.customerID = w.customerID
+                    LEFT JOIN dbo.reservation AS r
+                        ON r.reservationID = w.reservationID
+                    WHERE w.waitlistID = ?
+                    """,
+                    (waitlist_id,),
+                )
+
+                entry = cursor.fetchone()
+
+                if entry is None:
+                    return jsonify({
+                        "error": "Waitlist entry not found"
+                    }), 404
+
+                customer_name = entry[0]
+                customer_phone = entry[1]
+                status = entry[2]
+                table_id = entry[3]
+
+                if table_id is None:
+                    return jsonify({
+                        "error": "No table assigned"
+                    }), 400
+
+                if status != "waiting":
+                    return jsonify({
+                        "error": "Customer is not waiting"
+                    }), 400
+
+                success = notify_customer(
+                    customer_name,
+                    customer_phone
+                )
+
+                if not success:
+                    return jsonify({
+                        "error": "Notification failed"
+                    }), 500
+
+                cursor.execute(
+                    """
+                    UPDATE dbo.waitlist
+                    SET status = 'notified'
+                    WHERE waitlistID = ?
+                        AND status = 'waiting'
+                    """,
+                    (waitlist_id,),
+                )
+
+                if cursor.rowcount != 1:
+                    connection.rollback()
+
+                    return jsonify({
+                        "error": "Waitlist status has changed"
+                    }), 409
+
+            connection.commit()
+
+        return jsonify({
+            "message": "Customer marked as notified.",
+            "waitlist_id": waitlist_id,
+            "status": "notified",
+            "table_id": table_id
+        }), 200
+
+    except pyodbc.Error:
+        current_app.logger.exception(
+            "Unable to notify customer"
+        )
+
+        return jsonify({
+            "error": "Unable to notify customer"
+        }), 500
