@@ -131,10 +131,13 @@ function StaffPage() {
 
     async function loadWaitlist() {
       try {
-        const response = await fetch("http://localhost:5000/api/staff/waitlist", {
-          signal: controller.signal,
-          cache: "no-store",
-        });
+        const response = await fetch(
+          "http://localhost:5000/api/staff/waitlist/",
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
 
         const result = await response.json();
 
@@ -143,7 +146,7 @@ function StaffPage() {
         }
 
         if (!stopped) {
-          setWaitlist(result.waitlist ?? []);
+          setWaitlist(Array.isArray(result) ? result : (result.waitlist ?? []));
           setWaitlistError("");
         }
       } catch (error) {
@@ -305,7 +308,7 @@ function StaffPage() {
             ? {
                 ...person,
                 table_id: selectedTable.table_id,
-                status: "seated",
+                status: result.status ?? person.status,
               }
             : person,
         ),
@@ -535,52 +538,58 @@ function StaffPage() {
                     <p>Assigned Table: {customer.table_id}</p>
                   )}
 
-                  {customer.status === "waiting" && (
-                    <button
-                      type="button"
-                      onClick={() => handleNotifyCustomer(customer.waitlist_id)}
-                    >
-                      Notify Customer
-                    </button>
-                  )}
-
-                  {(customer.status === "waiting" ||
-                    customer.status === "notified") && (
-                    <div className="table-assignment">
-                      <label htmlFor={`table-${customer.waitlist_id}`}>
-                        Assign Table
-                      </label>
-
-                      <select
-                        id={`table-${customer.waitlist_id}`}
-                        defaultValue=""
-                        onChange={(event) => {
-                          if (event.target.value) {
-                            handleAssignTable(
-                              customer.waitlist_id,
-                              event.target.value,
-                            );
-                          }
-                        }}
+                  {customer.status === "waiting" &&
+                    customer.table_id != null && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleNotifyCustomer(customer.waitlist_id)
+                        }
                       >
-                        <option value="" disabled>
-                          Select an available table
-                        </option>
+                        Notify Customer
+                      </button>
+                    )}
 
-                        {tables
-                          .filter(
-                            (table) =>
-                              table.status === "available" &&
-                              table.capacity >= Number(customer.party_size),
-                          )
-                          .map((table) => (
-                            <option key={table.table_id} value={table.table_id}>
-                              Table {table.table_id} — {table.capacity} seats
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                  )}
+                  {customer.status === "waiting" &&
+                    customer.table_id == null && (
+                      <div className="table-assignment">
+                        <label htmlFor={`table-${customer.waitlist_id}`}>
+                          Assign Table
+                        </label>
+
+                        <select
+                          id={`table-${customer.waitlist_id}`}
+                          defaultValue=""
+                          onChange={(event) => {
+                            if (event.target.value) {
+                              handleAssignTable(
+                                customer.waitlist_id,
+                                event.target.value,
+                              );
+                            }
+                          }}
+                        >
+                          <option value="" disabled>
+                            Select an available table
+                          </option>
+
+                          {tables
+                            .filter(
+                              (table) =>
+                                table.status === "available" &&
+                                table.capacity >= Number(customer.party_size),
+                            )
+                            .map((table) => (
+                              <option
+                                key={table.table_id}
+                                value={table.table_id}
+                              >
+                                Table {table.table_id} — {table.capacity} seats
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
                 </div>
               ))}
             </div>
@@ -592,15 +601,19 @@ function StaffPage() {
         <div>
           <h2>Floor Plan</h2>
           <p>View restaurant tables and their availability.</p>
+          {tablesError && <p role="alert">{tablesError}</p>}
 
-          <div className="capacity-summary">
-            <p>Total Tables: {totalTables}</p>
-            <p>Total Capacity: {totalCapacity} guests</p>
-            <p>Occupied Tables: {occupiedTables}</p>
-            <p>Available Seats: {availableSeats}</p>
-          </div>
+          {tablesLoading && <p>Loading restaurant tables...</p>}
+          {!tablesLoading && !tablesError && (
+            <div className="capacity-summary">
+              <p>Total Tables: {totalTables}</p>
+              <p>Total Capacity: {totalCapacity} guests</p>
+              <p>Occupied Tables: {occupiedTables}</p>
+              <p>Available Seats: {availableSeats}</p>
+            </div>
+          )}
 
-          {tables.length === 0 ? (
+          {tablesLoading || tablesError ? null : tables.length === 0 ? (
             <p>No table information available.</p>
           ) : (
             <div className="table-list">

@@ -8,32 +8,11 @@ function CustomerLogin({ onSignUp }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
-  async function handleLogin(event) {
+  function handleLogin(event) {
     event.preventDefault();
 
-    //TODO: connect to backend authentication API
-    //Do not grant access until the backend verifies credentials.
-
-    try {
-      const response = await fetch("http://localhost:5000/api/customers", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ name, phone }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Registration Failed.");
-      }
-      alert(result.message);
-      setName("");
-      setPhone("");
-    } catch (error) {
-      alert(error.message);
-    }
+    // TODO: Connect to backend customer authentication API.
+    // Do not grant access until the backend verifies credentials.
 
     alert("Customer login is not connected yet.");
   }
@@ -70,22 +49,49 @@ function CustomerLogin({ onSignUp }) {
 
         <button type="submit"> Log In</button>
       </form>
-      <p>Don't have an account? Sign up coming soon.</p>
+      <p>Don't have an account? Create one here.</p>
       <button type="button" onClick={onSignUp}>
         Sign Up
       </button>
     </section>
   );
 }
-function CustomerRegister() {
+function CustomerRegister({ onLogin }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
-  function handleRegister(event) {
+  async function handleRegister(event) {
     event.preventDefault();
 
-    //TODO: connect the registeration to the backend
+    try {
+      const response = await fetch("http://localhost:5000/api/customers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || result.Message || "Registration failed.",
+        );
+      }
+
+      alert(result.message);
+      setName("");
+      setPhone("");
+      onLogin();
+    } catch (error) {
+      alert(error.message);
+    }
   }
+
   return (
     <section className="customer-register">
       <h1> Create an Account</h1>
@@ -95,6 +101,7 @@ function CustomerRegister() {
         <label htmlFor="register_name">Name</label>
         <input
           id="register_name"
+          maxLength={50}
           type="text"
           placeholder="Jane Doe"
           value={name}
@@ -107,7 +114,7 @@ function CustomerRegister() {
           id="register_phone"
           type="tel"
           inputMode="numeric"
-          max={14}
+          maxLength={14}
           pattern="\([0-9]{3}\) [0-9]{3}-[0-9]{4}"
           placeholder="(123) 456-7890"
           value={phone}
@@ -119,6 +126,10 @@ function CustomerRegister() {
 
         <button type="submit">Create Account</button>
       </form>
+      <p>Already have an account?</p>
+      <button type="button" onClick={onLogin}>
+        Back to Login
+      </button>
     </section>
   );
 }
@@ -175,6 +186,16 @@ function CustomerPage() {
   // POST /api/reservations
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!/T\d{2}:00$/.test(reservation.reservation_time)) {
+      alert("Reservations must be made on the hour.");
+      return;
+    }
+
+    if (new Date(reservation.reservation_time) <= new Date()) {
+      alert("Please select a future date and time.");
+      return;
+    }
+
     const partySize = Number(reservation.party_size);
     if (!Number.isInteger(partySize) || partySize < 1 || partySize > 8) {
       alert("Party size must be between 1 and 8.");
@@ -196,6 +217,14 @@ function CustomerPage() {
       });
 
       const result = await response.json();
+
+      if (response.status === 409) {
+        alert(
+          "This reservation time has already been taken. Please choose another time or join the waitlist.",
+        );
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(
           result.error || result.message || "Unable to make reservation.",
@@ -216,8 +245,6 @@ function CustomerPage() {
     } catch (error) {
       alert(error.message);
     }
-    console.log("Reservation:", reservation);
-    alert("Reservation form submitted (demo only).");
   }
 
   function handleWaitlistChange(event) {
@@ -233,7 +260,7 @@ function CustomerPage() {
     event.preventDefault();
 
     try {
-      const response = await fetch("http://localhost:5000/api/waitlist", {
+      const response = await fetch("http://localhost:5000/api/waitlist/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -463,6 +490,7 @@ function CustomerPage() {
               id="reservation_time"
               type="datetime-local"
               name="reservation_time"
+              step={3600}
               value={reservation.reservation_time}
               onChange={handleChange}
               required
@@ -540,6 +568,11 @@ function CustomerPage() {
               <p>Name: {myWaitlistEntry.customer_name}</p>
               <p>Party Size: {myWaitlistEntry.party_size}</p>
               <p>Status: {myWaitlistEntry.status}</p>
+              {myWaitlistEntry.status === "notified" && (
+                <p className="waitlist-notification" role="status">
+                  Your table is ready! Please proceed to the host stand.
+                </p>
+              )}
 
               <button
                 type="button"
@@ -602,7 +635,9 @@ function CustomerPage() {
       {activeTab === "login" && (
         <CustomerLogin onSignUp={() => setActiveTab("register")} />
       )}
-      {activeTab === "register" && <CustomerRegister />}
+      {activeTab === "register" && (
+        <CustomerRegister onLogin={() => setActiveTab("login")} />
+      )}
     </section>
   );
 }
