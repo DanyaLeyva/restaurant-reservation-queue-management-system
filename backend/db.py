@@ -21,6 +21,9 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 class NoAvailableTable(Exception):
     pass
 
+class DuplicateReservation(Exception):
+    pass
+
 def get_connection():
     connection_string= os.getenv("AZURE_SQL_CONNECTIONSTRING")
 
@@ -29,12 +32,7 @@ def get_connection():
 
     return pyodbc.connect(connection_string, timeout=30)
 
-def save_guest_reservation(
-    customer_name,
-    customer_phone,
-    party_size,
-    reservation_time,
-    ):
+def save_guest_reservation(customer_name, customer_phone, party_size, reservation_time,):
     with closing(get_connection()) as connection:
         connection.autocommit = False
 
@@ -84,7 +82,7 @@ def save_guest_reservation(
                         "That table is no longer available."
                     )
                 
-                
+                # Find customerID of the customer being added
                 cursor.execute(
                     """
                     SELECT TOP (1) customerID
@@ -99,7 +97,7 @@ def save_guest_reservation(
 
                 if customer:
                     customer_id = customer[0]
-                else :
+                else: # If they do not exist yet, go ahead and add them to the customer database 
                     cursor.execute(
                         """ 
                         INSERT INTO dbo.customer (Name, Phone)
@@ -111,6 +109,20 @@ def save_guest_reservation(
 
                     customer_id = cursor.fetchone()[0]
 
+                # Grab the customer (identified by ID) and determine if they have already have pending reservations
+                cursor.execute(
+                    """
+                    SELECT reservationID
+                    FROM reservation
+                    WHERE customerID = ?
+                    AND CAST(reservation_time as DATE) = CAST(? as DATE)
+                    """, (customer_id, reservation_time)
+                    )
+                existing_reservation = cursor.fetchone()
+                if existing_reservation is not None:
+                    raise DuplicateReservation("You already have a reservation today! Please cancel your current reservation or join the waitlist.")
+
+                # Insert into the database
                 cursor.execute(
                     """
                     INSERT INTO dbo.reservation (
@@ -121,14 +133,10 @@ def save_guest_reservation(
                 )
                 OUTPUT INSERTED.reservationID
                 VALUES (?, ?, ?, ?)    
-                """,
-                    (customer_id,
-                    party_size,
-                    reservation_time,
-                    table_id,),
+                """, (customer_id, party_size, reservation_time, table_id,),
                 )
 
-                reservation_id=cursor.fetchone()[0]
+                reservation_id = cursor.fetchone()[0]
 
             connection.commit()
             return {
@@ -138,8 +146,6 @@ def save_guest_reservation(
         except Exception:
             connection.rollback()
             raise
-
-
 
 # TODO (Eduardo): create a function that opens and returns
 # a database connection

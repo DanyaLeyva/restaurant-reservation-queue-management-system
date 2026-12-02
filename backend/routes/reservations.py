@@ -13,7 +13,7 @@ import re
 import pyodbc
 
 from allocation import find_available_table  #Eduardo
-from db import save_guest_reservation, NoAvailableTable        #Eduardo 
+from db import save_guest_reservation, NoAvailableTable, DuplicateReservation        #Eduardo 
 
 import os
 
@@ -78,7 +78,7 @@ def create_reservation():
     # d. reservation time
     time_text = data.get("reservation_time")
 
-    # Validate reservation_time (must be type str or not empty)                 # IMPROVE THIS: we still can accept any nonempty string, so use isoformat
+    # Validate reservation_time (must be type str or not empty)                
     try:
         if not isinstance(time_text,str):
             raise ValueError
@@ -86,15 +86,16 @@ def create_reservation():
         reservation_time = datetime.strptime(time_text,"%Y-%m-%dT%H:%M",)
     except ValueError:
         return jsonify({
-            "error" : "Choose a vaild reservation data and time"
+            "error" : "Choose a valid reservation data and time."
         }), 400
 
     if reservation_time <= datetime.now():
         return jsonify({
-            "error" : "Choose a future reservation time"
+            "error" : "Choose a future reservation time."
         }), 400
 
-    try:
+    # Save the reservation into the database
+    try: # save_guest_reservation already checks for if a person has reserved a time twice for the same day
         booking = save_guest_reservation(
         customer_name.strip(),
         customer_phone,
@@ -105,6 +106,9 @@ def create_reservation():
     except NoAvailableTable as error:
         return jsonify({"error" : str(error)}), 409
 
+    except DuplicateReservation as error:
+            return jsonify({"error" : str(error)}), 409
+
     except pyodbc.Error:
         current_app.logger.exception(
             "Azure SQL rservation operation failed."
@@ -114,7 +118,7 @@ def create_reservation():
         }), 500
 
     return jsonify({
-        "message" : "Reservation has been made.",
+        "message" : "Your reservation has been made!",
         "reservation_id" : booking["reservation_id"],
         "table_id" : booking["table_id"],
     }), 201
