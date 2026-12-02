@@ -39,6 +39,7 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
         try:
             with closing(connection.cursor()) as cursor:
 
+                # Grab all tables that can accomodate the size of the reservation party
                 cursor.execute(
                     """
                     SELECT tableID, capacitySize
@@ -49,7 +50,7 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     (party_size,),
                 )
 
-                tables= [
+                tables = [
                     {
                         "table_id": row[0],
                         "capacity": row[1],
@@ -58,14 +59,13 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     for row in cursor.fetchall()
                 ]
 
+                # Pick the smallest table that accomodates the group, as well as the smallest id identifier.
                 selected = find_available_table(tables, party_size)
 
                 if selected is None: 
-                    raise NoAvailableTable(
-                        "No suitable table is currently available."
-                    )
+                    raise NoAvailableTable("No suitable table is currently available.")
                 
-                table_id=selected["table_id"]
+                table_id = selected["table_id"]
 
                 cursor.execute(
                     """
@@ -73,14 +73,11 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     SET status_quo = 1
                     WHERE tableID = ?
                         AND status_quo = 0
-                    """,
-                    (table_id,),
+                    """, (table_id, )
                 )
 
-                if  cursor.rowcount != 1:
-                    raise NoAvailableTable(
-                        "That table is no longer available."
-                    )
+                if cursor.rowcount != 1:
+                    raise NoAvailableTable("That table is no longer available.")
                 
                 # Find customerID of the customer being added
                 cursor.execute(

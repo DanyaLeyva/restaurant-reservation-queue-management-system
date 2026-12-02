@@ -84,12 +84,13 @@ def create_reservation():
             raise ValueError
 
         reservation_time = datetime.strptime(time_text,"%Y-%m-%dT%H:%M",)
-    except ValueError:
+
+    except ValueError: 
         return jsonify({
-            "error" : "Choose a valid reservation data and time."
+            "error" : "Choose a valid reservation data and time."           # Time is not valid
         }), 400
 
-    if reservation_time <= datetime.now():
+    if reservation_time <= datetime.now():                                  # Must choose a time in the future, not a time that has already happened
         return jsonify({
             "error" : "Choose a future reservation time."
         }), 400
