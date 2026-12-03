@@ -7,6 +7,7 @@
 import { useState } from "react";
 import "./App.css";
 import CustomerPage from "./CustomerPage";
+import CustomerLoginPage from "./CustomerLoginPage";
 import StaffPage from "./StaffPage";
 
 function App() {
@@ -42,13 +43,9 @@ function App() {
             </div>
           </section>
         )}
+        {page === "customer" && <CustomerPage />}
 
-        {(page === "customer" || page === "customer-login") && (
-          <CustomerPage
-            initialTab={page === "customer-login" ? "login" : "reservation"}
-            key={page}
-          />
-        )}
+        {page === "customer-login" && <CustomerLoginPage />}
         {page === "staff" && <StaffPage />}
       </main>
     </div>

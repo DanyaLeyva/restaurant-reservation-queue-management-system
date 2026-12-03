@@ -447,10 +447,6 @@ function CustomerPage() {
         <button type="button" onClick={() => setActiveTab("my-reservations")}>
           My Reservations
         </button>
-
-        <button type="button" onClick={() => setActiveTab("login")}>
-          Log In
-        </button>
       </div>
 
       {activeTab === "reservation" && (
