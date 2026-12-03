@@ -86,15 +86,15 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                 # 2. CUSTOMER IDENTIFICATION + VERIFICATION OF RESERVATION ELIGIBILITY
                 #=====================================================================
 
-                # Find customerID of the customer being added
+                # Find customerID of the customer being added --> Use only phone number, if we also used name, then customers can bypass the reservation system by using a different alias, but the same number. We assume that two people cannot have the same phone number.
                 cursor.execute(
                     """
                     SELECT TOP (1) customerID
                     FROM dbo.customer
-                    WHERE Name = ? AND Phone = ?
+                    WHERE Phone = ?
                     ORDER BY customerID
                     """,
-                    (customer_name, customer_phone),
+                    (customer_phone),
                 )
 
                 customer = cursor.fetchone()
