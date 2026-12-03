@@ -3,8 +3,17 @@
 
 import { useEffect, useState } from "react";
 
-// TODO (Danya): Display the restaurant's reservations
-// GET /api/reservations
+async function readApiResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!contentType.includes("application/json")) {
+    throw new Error(
+      `Server returned an unexpected response (HTTP ${response.status}).`,
+    );
+  }
+
+  return response.json();
+}
 
 function StaffLogin({ onLogin }) {
   const [username, setUsername] = useState("");
@@ -86,7 +95,7 @@ function StaffPage() {
           },
         );
 
-        const result = await response.json();
+        const result = await readApiResponse(response);
 
         if (!response.ok) {
           throw new Error(result.error || "Unable to load reservations.");
@@ -98,7 +107,11 @@ function StaffPage() {
         }
       } catch (error) {
         if (!stopped && error.name !== "AbortError") {
-          setReservationsError(error.message);
+          setReservationsError(
+            error instanceof TypeError
+              ? "Unable to connect to the reservation service."
+              : error.message,
+          );
         }
       } finally {
         if (!stopped) {
@@ -139,7 +152,7 @@ function StaffPage() {
           },
         );
 
-        const result = await response.json();
+        const result = await readApiResponse(response);
 
         if (!response.ok) {
           throw new Error(result.error || "Unable to load waitlist.");
@@ -151,7 +164,11 @@ function StaffPage() {
         }
       } catch (error) {
         if (!stopped && error.name !== "AbortError") {
-          setWaitlistError(error.message);
+          setWaitlistError(
+            error instanceof TypeError
+              ? "Unable to connect to the waitlist service."
+              : error.message,
+          );
         }
       } finally {
         if (!stopped) {
@@ -189,7 +206,7 @@ function StaffPage() {
           cache: "no-store",
         });
 
-        const result = await response.json();
+        const result = await readApiResponse(response);
 
         if (!response.ok) {
           throw new Error(result.error || "Unable to load tables.");
@@ -201,7 +218,11 @@ function StaffPage() {
         }
       } catch (error) {
         if (!stopped && error.name !== "AbortError") {
-          setTablesError(error.message);
+          setTablesError(
+            error instanceof TypeError
+              ? "Unable to connect to the table service."
+              : error.message,
+          );
         }
       } finally {
         if (!stopped) {
@@ -243,7 +264,7 @@ function StaffPage() {
         },
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -294,7 +315,7 @@ function StaffPage() {
         },
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -328,47 +349,6 @@ function StaffPage() {
     }
   }
 
-  async function handleReservationDecision(reservationId, decision) {
-    const confirmed = window.confirm(
-      `Are you sure you want to ${decision} this reservation?`,
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/reservations/${reservationId}/${decision}`,
-        {
-          method: "PATCH",
-        },
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error || result.message || "Unable to update reservation.",
-        );
-      }
-
-      setReservations((previous) =>
-        previous.map((reservation) =>
-          reservation.reservation_id === reservationId
-            ? {
-                ...reservation,
-                status: decision === "approve" ? "confirmed" : "declined",
-              }
-            : reservation,
-        ),
-      );
-
-      alert(result.message || "Reservation updated successfully.");
-    } catch (error) {
-      alert(error.message);
-    }
-  }
   async function handleNotifyCustomer(waitlistId) {
     try {
       const response = await fetch(
@@ -378,7 +358,7 @@ function StaffPage() {
         },
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -400,10 +380,6 @@ function StaffPage() {
     }
   }
 
-  const pendingReservations = reservations.filter(
-    (reservation) => reservation.status === "pending",
-  ).length;
-
   const totalTables = tables.length;
 
   const totalCapacity = tables.reduce(
@@ -423,7 +399,7 @@ function StaffPage() {
   if (showLogin) {
     return <StaffLogin />;
   }*/
-  //for demo purpposes
+
   if (showLogin) {
     return <StaffLogin onLogin={() => setShowLogin(false)} />;
   }
@@ -437,7 +413,6 @@ function StaffPage() {
       <div className="staff-tabs">
         <button type="button" onClick={() => setActiveTab("reservations")}>
           Reservations
-          {pendingReservations > 0 && `(${pendingReservations})`}
         </button>
 
         <button type="button" onClick={() => setActiveTab("waitlist")}>
@@ -483,33 +458,6 @@ function StaffPage() {
 
                   <p>Status: {reservation.status}</p>
                   <p>Table: {reservation.table_id ?? "Not assigned"}</p>
-                  {reservation.status === "pending" && (
-                    <div className="reservation-actions">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleReservationDecision(
-                            reservation.reservation_id,
-                            "approve",
-                          )
-                        }
-                      >
-                        Approve
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleReservationDecision(
-                            reservation.reservation_id,
-                            "decline",
-                          )
-                        }
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  )}
                 </div>
               ))}
             </div>

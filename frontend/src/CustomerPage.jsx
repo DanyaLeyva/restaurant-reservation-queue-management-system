@@ -2,7 +2,19 @@
 // Owner: Danya Leyva
 // Customer side
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+async function readApiResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!contentType.includes("application/json")) {
+    throw new Error(
+      `Server returned an unexpected response (HTTP ${response.status}).`,
+    );
+  }
+
+  return response.json();
+}
 
 function CustomerLogin({ onSignUp }) {
   const [name, setName] = useState("");
@@ -75,7 +87,7 @@ function CustomerRegister({ onLogin }) {
         }),
       });
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -168,11 +180,50 @@ function CustomerPage() {
   const [lookupMessage, setLookupMessage] = useState("");
   const [myWaitlistEntry, setMyWaitlistEntry] = useState(null);
 
-  // Use these exact field names:
-  // customer_name
-  // customer_phone
-  // party_size
-  // reservation_time
+  const waitlistId = myWaitlistEntry?.waitlist_id;
+  const waitlistStatus = myWaitlistEntry?.status;
+
+  useEffect(() => {
+    if (!waitlistId || waitlistStatus === "cancelled") return;
+
+    const controller = new AbortController();
+
+    async function checkWaitlistStatus() {
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/waitlist/${waitlistId}/status`,
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
+
+        if (!response.ok) return;
+
+        const result = await readApiResponse(response);
+
+        setMyWaitlistEntry((previous) =>
+          previous?.waitlist_id === waitlistId &&
+          previous.status !== "cancelled"
+            ? { ...previous, status: result.status }
+            : previous,
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Unable to check waitlist status:", error);
+        }
+      }
+    }
+
+    checkWaitlistStatus();
+
+    const interval = setInterval(checkWaitlistStatus, 15000);
+
+    return () => {
+      clearInterval(interval);
+      controller.abort();
+    };
+  }, [waitlistId, waitlistStatus]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -186,10 +237,6 @@ function CustomerPage() {
   // POST /api/reservations
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!/T\d{2}:00$/.test(reservation.reservation_time)) {
-      alert("Reservations must be made on the hour.");
-      return;
-    }
 
     if (new Date(reservation.reservation_time) <= new Date()) {
       alert("Please select a future date and time.");
@@ -216,14 +263,7 @@ function CustomerPage() {
         }),
       });
 
-      const result = await response.json();
-
-      if (response.status === 409) {
-        alert(
-          "This reservation time has already been taken. Please choose another time or join the waitlist.",
-        );
-        return;
-      }
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -231,17 +271,9 @@ function CustomerPage() {
         );
       }
 
-      if (result.status === "confirmed") {
-        alert(
-          `Your reservation is confirmed!\nReservation number: ${result.reservation_id}`,
-        );
-      } else if (result.status === "pending") {
-        alert(
-          `Your reservation is pending staff approval.\nReservation number: ${result.reservation_id}`,
-        );
-      } else {
-        alert(result.message);
-      }
+      alert(
+        `Your reservation is confirmed!\nReservation number: ${result.reservation_id}`,
+      );
     } catch (error) {
       alert(error.message);
     }
@@ -260,7 +292,7 @@ function CustomerPage() {
     event.preventDefault();
 
     try {
-      const response = await fetch("http://localhost:5000/api/waitlist/", {
+      const response = await fetch("http://localhost:5000/api/waitlist", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -272,7 +304,7 @@ function CustomerPage() {
         }),
       });
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -309,7 +341,7 @@ function CustomerPage() {
         },
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -348,7 +380,7 @@ function CustomerPage() {
         `http://localhost:5000/api/reservations/lookup?customer_phone=${encodeURIComponent(phone)}`,
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(result.error || "Unable to look up reservations.");
@@ -377,7 +409,7 @@ function CustomerPage() {
         },
       );
 
-      const result = await response.json();
+      const result = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -426,8 +458,9 @@ function CustomerPage() {
           <h1>Make a Reservation</h1>
           <p>Fill out the information below to request a table.</p>
           <p>
-            Reservations for 1–4 guests are automatically confirmed based on
-            availability. Parties of 5–8 guests require staff approval.{" "}
+            Reservations for parties of 1–8 guests are automatically confirmed
+            based on table availability. If no suitable table is available, you
+            may select another time or join the waitlist..{" "}
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -490,7 +523,7 @@ function CustomerPage() {
               id="reservation_time"
               type="datetime-local"
               name="reservation_time"
-              step={3600}
+              step={60}
               value={reservation.reservation_time}
               onChange={handleChange}
               required
@@ -579,7 +612,7 @@ function CustomerPage() {
                 onClick={() =>
                   handleCancelWaitlist(myWaitlistEntry.waitlist_id)
                 }
-                disabled={myWaitlistEntry.status === "cancelled"}
+                disabled={myWaitlistEntry.status !== "waiting"}
               >
                 Leave Waitlist
               </button>
