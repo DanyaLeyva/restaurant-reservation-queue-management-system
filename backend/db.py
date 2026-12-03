@@ -114,13 +114,14 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
 
                     customer_id = cursor.fetchone()[0]
 
-                # Grab the customer (identified by ID) and determine if they have already have pending reservations
+                # Grab the customer (identified by ID) and determine if they have already have a confirmed reservation (cancelled reservations do not count towards one reservation per day limit)
                 cursor.execute(
                     """
                     SELECT reservationID
                     FROM dbo.reservation
                     WHERE customerID = ?
                     AND CAST(reservation_time as DATE) = CAST(? as DATE)
+                    AND reservation_status = 'confirmed'
                     """, (customer_id, reservation_time)
                     )
 
