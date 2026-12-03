@@ -94,7 +94,7 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     WHERE Phone = ?
                     ORDER BY customerID
                     """,
-                    (customer_phone),
+                    (customer_phone, ),
                 )
 
                 customer = cursor.fetchone()
