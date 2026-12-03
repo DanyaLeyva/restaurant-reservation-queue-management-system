@@ -1,5 +1,5 @@
 # backend/db.py
-# Owner: Eduardo Salvador
+# Owner: Eduardo Salvador, Kristopher Manalang
 # Handles the connection between Flask and MySQL
 
 # Database tables:
@@ -12,6 +12,7 @@ from pathlib import Path
 import pyodbc
 from dotenv import load_dotenv
 from contextlib import closing
+from datetime import timedelta
 
 from allocation import find_available_table
 
@@ -39,15 +40,29 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
         try:
             with closing(connection.cursor()) as cursor:
 
-                # Grab all tables that can accomodate the size of the reservation party
+                #==============================================
+                # 1. FIND AN ASSIGNABLE TABLE
+                #==============================================
+
+                # Define the time block
+                hourly_block_start = reservation_time.replace(minute = 0, second = 0)
+                hourly_block_end = hourly_block_start + timedelta(hours = 1) 
+
+                # Grab all available tables for the hourly time block that can accomodate the reservation's party size
                 cursor.execute(
                     """
                     SELECT tableID, capacitySize
-                    FROM dbo.restaurant_tables WITH (TABLOCK, HOLDLOCK)
-                    WHERE capacitySize  >= ?
-                        AND status_quo = 0
-                    """,
-                    (party_size,),
+                    FROM dbo.restaurant_tables WITH (TABLOCKX, HOLDLOCK)
+                    WHERE capacitySize >= ?
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM dbo.reservation
+                        WHERE reservation.tableID = restaurant_tables.tableID
+                        AND reservation_time >= ?
+                        AND reservation_time < ?
+                        )
+                    
+                    """, (party_size, hourly_block_start, hourly_block_end)
                 )
 
                 tables = [
@@ -65,20 +80,12 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                 if selected is None: 
                     raise NoAvailableTable("No suitable table is currently available.")
                 
-                table_id = selected["table_id"]
+                table_id = selected["table_id"] # This is the best table available to seat the party!
 
-                cursor.execute(
-                    """
-                    UPDATE dbo.restaurant_tables
-                    SET status_quo = 1
-                    WHERE tableID = ?
-                        AND status_quo = 0
-                    """, (table_id, )
-                )
+                #=====================================================================
+                # 2. CUSTOMER IDENTIFICATION + VERIFICATION OF RESERVATION ELIGIBILITY
+                #=====================================================================
 
-                if cursor.rowcount != 1:
-                    raise NoAvailableTable("That table is no longer available.")
-                
                 # Find customerID of the customer being added
                 cursor.execute(
                     """
@@ -94,12 +101,13 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
 
                 if customer:
                     customer_id = customer[0]
+
                 else: # If they do not exist yet, go ahead and add them to the customer database 
                     cursor.execute(
                         """ 
                         INSERT INTO dbo.customer (Name, Phone)
                         OUTPUT INSERTED.customerID
-                        VALUES (?,?)
+                        VALUES (?, ?)
                         """,
                         (customer_name, customer_phone)
                     )
@@ -110,14 +118,21 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                 cursor.execute(
                     """
                     SELECT reservationID
-                    FROM reservation
+                    FROM dbo.reservation
                     WHERE customerID = ?
                     AND CAST(reservation_time as DATE) = CAST(? as DATE)
                     """, (customer_id, reservation_time)
                     )
+
+                # Possible improvement: have a column in dbo.reservations indicating if the reservation is cancelled or accepted
                 existing_reservation = cursor.fetchone()
+
                 if existing_reservation is not None:
                     raise DuplicateReservation("You already have a reservation today! Please cancel your current reservation or join the waitlist.")
+
+                #===================================================
+                # 3. VALID RESERVATION, SAVE TO RESERVATION DATABASE
+                #===================================================
 
                 # Insert into the database
                 cursor.execute(
