@@ -102,7 +102,7 @@ def create_reservation():
         customer_phone,
         party_size,
         reservation_time,
-        reservation_status="confirmed"
+        reservation_status = "confirmed"
         )
 
     except NoAvailableTable as error:
@@ -126,7 +126,7 @@ def create_reservation():
     }), 201
 
 @reservations_bp.route("/api/reservations/lookup", methods=["GET"],)
-def loopkup_reservation():
+def lookup_reservation():
     phone=request.args.get("customer_phone", "")
 
     phone = re.sub(r"[()\s-]","",phone)
@@ -250,7 +250,7 @@ def cancel_reservation(reservation_id):
             # Grab the reservation that matches the reservationID
             cursor.execute(
                     """
-                    SELECT STATUS
+                    SELECT reservation_status
                     FROM dbo.reservation
                     WHERE reservationID = ?
                     """, (reservation_id, )
@@ -269,9 +269,9 @@ def cancel_reservation(reservation_id):
             cursor.execute(
                 """ 
                 UPDATE dbo.reservation
-                SET status = ?
+                SET reservation_status = ?
                 WHERE reservationID = ?
-                AND status = ?
+                AND reservation_status = ?
                 """, ("cancelled", reservation_id, "confirmed")) # counts only those it changed, not the total observations that have status "cancelled"
 
             # Check if reservation was truly changed
