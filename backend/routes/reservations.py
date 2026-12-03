@@ -102,6 +102,7 @@ def create_reservation():
         customer_phone,
         party_size,
         reservation_time,
+        reservation_status="confirmed"
         )
 
     except NoAvailableTable as error:

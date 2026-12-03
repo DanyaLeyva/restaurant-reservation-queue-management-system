@@ -77,7 +77,7 @@ def update_table_status(table_id):
                 cursor.execute(
                     """
                     UPDATE dbo.restaurant_tables
-                    SET status = ?
+                    SET status_quo = ?
                     OUTPUT
                         INSERTED.tableID,
                         INSERTED.capacitySize,
@@ -86,7 +86,7 @@ def update_table_status(table_id):
                     """,
                     (status_value, table_id)
                 )
-                row = cursor.fetchall()
+                row = cursor.fetchone()
 
                 if row is None:
                     return jsonify({
