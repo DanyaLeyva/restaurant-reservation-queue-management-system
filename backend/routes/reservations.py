@@ -112,10 +112,10 @@ def create_reservation():
 
     except pyodbc.Error:
         current_app.logger.exception(
-            "Azure SQL rservation operation failed."
+            "Azure SQL reservation operation failed."
         )
         return jsonify({
-            "error" : "Database Error, Check Flask terminal"
+            "error" : "Database Error, Check Flask terminal."
         }), 500
 
     return jsonify({
@@ -132,7 +132,7 @@ def loopkup_reservation():
 
     if re.fullmatch(r"[0-9]{10}", phone) is None:
         return jsonify({
-            "error" : "Enter a vaild 10-digit phone number."
+            "error" : "Enter a valid 10-digit phone number."
     }), 400
 
     try:
@@ -171,17 +171,17 @@ def loopkup_reservation():
             "message" : (
                 "Reservation Found."
             if reservations
-            else "No reservations found for that phone number"
+            else "No reservations found for that phone number."
             ),
             "reservations" : reservations,
         }),200
     except pyodbc.Error:
         current_app.logger.exception(
-            "Reservation lookup failed"
+            "Reservation lookup failed."
         )
 
         return jsonify({
-            "error" : "Unable to lool up reservations."
+            "error" : "Unable to look up reservations."
         }),500
 
 # TODO (Kristopher): View all reservations
@@ -230,63 +230,54 @@ def get_all_reservations():
     
     except pyodbc.Error:
         current_app.logger.exception(
-            "Unable to load staff reservations"
+            "Unable to load staff reservations."
         )
 
         return jsonify({
-            "error" : "Unable to load reservations"
+            "error" : "Unable to load reservations."
         }), 500
 
 # TODO (Kristopher): Cancel a reservation
 # PATCH /api/reservations/<reservation_id>/cancel
 # Change the reservation status to "cancelled"
+
 @reservations_bp.route("/api/reservations/<int:reservation_id>/cancel", methods = ["PATCH"])
 def cancel_reservation(reservation_id):
-    # Connect to MySQL database
-    connection = mysql.connector.connect(
-                 host = os.environ["DB_HOST"],
-                 user = os.environ["DB_USER"],
-                 password = os.environ["DB_PASSWORD"],
-                 database = "restauranttest"
-                 )
-        
-    # Allow SQL commands to execute via an existing connection
-    cursor = connection.cursor(dictionary = True)
+    with closing(get_connection()) as connection:
+        with closing(connection.cursor()) as cursor:
 
-    # Query to look at if the reservation exists
-    exist_check_query = """
-                        select status
-                        from reservations
-                        where reservation_id = %s
-                        """
+            # Grab the reservation that matches the reservationID
+            cursor.execute(
+                    """
+                    SELECT STATUS
+                    FROM dbo.reservation
+                    WHERE reservationID = ?
+                    """, (reservation_id, )
+                    )
+            reservation = cursor.fetchone()
 
-    cursor.execute(exist_check_query, (reservation_id, ))
-    reservation = cursor.fetchone()
+            # Check 1: Does the reservation exist?
+            if reservation is None:
+                return jsonify({"error" : "Reservation does not exist."}), 404
 
-    if reservation is None: # check if reservation exists first
-        cursor.close()
-        connection.close()
-        return jsonify({"error" : "Reservation does not exist."}), 404
-    
-    if reservation["status"] == "cancelled": # check if reservation has already been cancelled
-        cursor.close()
-        connection.close()
-        return jsonify({"message" : "Reservation has already been cancelled."}), 200
+            # Check 2: Is the reservation already cancelled?
+            if reservation[0] == "cancelled": 
+                return jsonify({"message" : "Reservation has already been cancelled."}), 409
 
-    # Query to update the reservation identified by the id, and checked earlier to be confirmed
-    query = """
-            UPDATE reservations
-            SET status = %s 
-            WHERE reservation_id = %s
-            AND status = %s
-            """
+            # Execute query to perform updates, and commit update
+            cursor.execute(
+                """ 
+                UPDATE dbo.reservation
+                SET status = ?
+                WHERE reservationID = ?
+                AND status = ?
+                """, ("cancelled", reservation_id, "confirmed")) # counts only those it changed, not the total observations that have status "cancelled"
 
-    # Execute query to perform updates, and commit update
-    cursor.execute(query, ("cancelled", reservation_id, "confirmed")) # counts only those it changed, not the total observations that have status "cancelled"
-    connection.commit()
+            # Check if reservation was truly changed
+            if cursor.rowcount != 1:
+                connection.rollback()
+                return jsonify({"error" : "Reservation was not cancelled."}), 409
+            
+            connection.commit()
 
-    # Close cursor and connections
-    cursor.close()
-    connection.close()
-
-    return jsonify({"message" : "Reservation has successfully been cancelled"}), 200
+            return jsonify({"message" : "The reservation has successfully been cancelled."}), 200
