@@ -30,11 +30,42 @@ function CustomerLogin({ onSignUp }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
-  function handleLogin(event) {
+  async function handleLogin(event) {
     event.preventDefault();
+    try{
+      const response = await fetch("http://localhost:5000/api/customers/check",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            customer_name: name.trim(),
+            customer_phone: phone,
+          }),
+        }
+        );
 
-    // TODO: Connect to backend customer authentication API.
-    alert("Customer login is not connected yet.");
+        
+        const contentType = response.headers.get("content-type") || "";
+        if(!contentType.includes("application/json")){
+          throw new Error(
+            `Server returned an unexpected response (HTTP ${response.status}).`
+          );
+        }
+        
+        const result = await response.json();
+
+        if(!response.ok){
+          throw new Error(
+            result.error || "Unable to check customer details."
+          );
+        }
+        alert(`welcome, ${result.customer.customer_name}!`);
+
+        } catch (error){
+          alert(error.message);
+        }
   }
 
   return (
