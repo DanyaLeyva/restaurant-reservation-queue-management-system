@@ -7,11 +7,9 @@ from flask import Blueprint, request, jsonify, current_app
 from contextlib import closing
 import re, pyodbc
 from db import get_connection
-from datetime import datetime
 from notifications import notify_customer
 
 waitlist_bp = Blueprint("waitlist", __name__)
-waitlist = []
 
 # Use these exact field names:
 # waitlist_id, customer_name, customer_phone, party_size,
@@ -32,7 +30,9 @@ def add_customer_to_waitList():
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({"error": "Send a JSON object"}),400
+        return jsonify({
+            "error": "Send a JSON object"
+        }),400
     
     customer_name = data.get("customer_name")
     customer_phone = data.get("customer_phone")
@@ -40,7 +40,9 @@ def add_customer_to_waitList():
     
     # incase data is missing somewhere, bad request
     if not customer_name or not customer_phone or party_size is None:
-        return jsonify({"error": "Missing information"}), 400
+        return jsonify({
+            "error": "Missing information"
+        }), 400
 
     # Wont accept a Very long Name 
     if(not isinstance(customer_name,str)
@@ -53,7 +55,9 @@ def add_customer_to_waitList():
 
     # Check if phone number are real numbers, wont accept strings
     if not isinstance(customer_phone,str):
-        return jsonify({"error" : "Invalid phone number."}),400
+        return jsonify({
+            "error" : "Invalid phone number."
+        }),400
 
     customer_phone = re.sub(r"[()\s-]","",customer_phone)
 
@@ -65,7 +69,9 @@ def add_customer_to_waitList():
 
     # can't have of party of 0...
     if (type(party_size) is not int or (party_size < 1 or party_size > 8)):
-            return jsonify({"error" : "Party size must be an integer from 1 to 8."}), 400
+            return jsonify({
+                "error" : "Party size must be an integer from 1 to 8."
+            }), 400
     
     try:
         with closing(get_connection()) as connection:
@@ -178,7 +184,9 @@ def add_customer_to_waitList():
             "customer_phone" : customer_phone,
         }),201
     except pyodbc.Error:
-        current_app.logger.exception("Unable to join waitlist")
+        current_app.logger.exception(
+            "Unable to join waitlist"
+        )
 
         return jsonify({
             "error" : "Unable to join the waitlist. Check the Flask terminal."
@@ -337,31 +345,176 @@ def cancel_waitlist_entry(waitlist_id):
 # POST /api/waitlist/<waitlist_id>/assign-table
 # Update the table_id and change the customer's status when appropriate
 
-@waitlist_bp.route("/<waitlist_id>/assign-table", methods = ["POST"])
+@waitlist_bp.route("/api/waitlist/<int:waitlist_id>/assign-table", methods = ["POST"])
 def assign_table(waitlist_id):
     
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Send a JSON object"
+        }), 400
+    
     table_id = data.get("table_id")
 
-    if table_id is None:
-        return jsonify({"error": "Table ID is required}"}), 400
+    if table_id is not int or table_id <= 0:
+        return jsonify({
+            "error": "Invalid table ID"
+        }), 400
     
-    for entry in waitlist:
-        if entry["waitlist_id"] == waitlist_id:
-            if entry["status"] != "waiting":
-                return jsonify({"error": "Customer is not waiting"}), 400
-            
-            entry["table_id"] = table_id
-            
-            return jsonify(entry), 200
-    return jsonify({"error": "Waitlist entry not found"}), 404
+    try:
+        with closing(get_connection()) as connection:
+            connection.autocommit = False
+
+            try:
+                with closing(connection.cursor()) as cursor:
+
+                    # Lock tables to coordinate with reservation creation
+                    cursor.execute(
+                        """
+                        SELECT capacitySize, status_quo
+                        FROM dbo.restaurant_tables
+                            WITH (TABLOCK, HOLDLOCK)
+                        WHERE tableID = ?
+                        """,
+                        (table_id,),
+                    )
+
+                    table = cursor.fetchone()
+
+                    if table is None:
+                        return jsonify({
+                            "error": "Table not found"
+                        }), 404
+
+                    if table[1] != 0:
+                        return jsonify({
+                            "error": "Table is not available"
+                        }), 409
+
+                    # Find the customer's waitlist entry
+                    cursor.execute(
+                        """
+                        SELECT customerID, partySize,
+                               status, reservationID
+                        FROM dbo.waitlist
+                            WITH (UPDLOCK, HOLDLOCK)
+                        WHERE waitlistID = ?
+                        """,
+                        (waitlist_id,),
+                    )
+
+                    entry = cursor.fetchone()
+
+                    if entry is None:
+                        return jsonify({
+                            "error": "Waitlist entry not found"
+                        }), 404
+
+                    customer_id = entry[0]
+                    party_size = entry[1]
+                    status = entry[2]
+                    reservation_id = entry[3]
+
+                    if status != "waiting":
+                        return jsonify({
+                            "error": "Customer is not waiting"
+                        }), 400
+
+                    if reservation_id is not None:
+                        return jsonify({
+                            "error": "Customer already has a table"
+                        }), 409
+
+                    # Check if the table can fit the party
+                    if table[0] < party_size:
+                        return jsonify({
+                            "error": "Table cannot accommodate the party"
+                        }), 400
+
+                    # Mark the table as occupied
+                    cursor.execute(
+                        """
+                        UPDATE dbo.restaurant_tables
+                        SET status_quo = 1
+                        WHERE tableID = ?
+                            AND status_quo = 0
+                        """,
+                        (table_id,),
+                    )
+
+                    if cursor.rowcount != 1:
+                        connection.rollback()
+
+                        return jsonify({
+                            "error": "Table is no longer available"
+                        }), 409
+
+                    # Create a reservation for the waiting customer
+                    cursor.execute(
+                        """
+                        INSERT INTO dbo.reservation (
+                            customerID,
+                            partySize,
+                            reservation_time,
+                            tableID
+                        )
+                        OUTPUT INSERTED.reservationID
+                        VALUES (?, ?, SYSUTCDATETIME(), ?)
+                        """,
+                        (customer_id, party_size, table_id),
+                    )
+
+                    reservation_id = cursor.fetchone()[0]
+
+                    # Connect the reservation to the waitlist entry
+                    cursor.execute(
+                        """
+                        UPDATE dbo.waitlist
+                        SET reservationID = ?
+                        WHERE waitlistID = ?
+                            AND status = 'waiting'
+                            AND reservationID IS NULL
+                        """,
+                        (reservation_id, waitlist_id),
+                    )
+
+                    if cursor.rowcount != 1:
+                        connection.rollback()
+
+                        return jsonify({
+                            "error": "Waitlist entry has changed"
+                        }), 409
+
+                connection.commit()
+
+            except Exception:
+                connection.rollback()
+                raise
+
+        return jsonify({
+            "message": "Table assigned successfully.",
+            "waitlist_id": waitlist_id,
+            "reservation_id": reservation_id,
+            "table_id": table_id,
+            "status": "waiting"
+        }), 200
+
+    except pyodbc.Error:
+        current_app.logger.exception(
+            "Unable to assign table"
+        )
+
+        return jsonify({
+            "error": "Unable to assign table"
+        }), 500
 
 
 # TODO (Alejandro): Notify a customer that their table is ready
 # POST /api/waitlist/<waitlist_id>/notify
 # Use the notification function from notifications.py
 
-@waitlist_bp.route("/<int:waitlist_id>/notify", methods = ["POST"])
+@waitlist_bp.route("/api/waitlist/<int:waitlist_id>/notify", methods = ["POST"])
 def notify_waitlisted_customer(waitlist_id):
     try:
         with closing(get_connection()) as connection:
