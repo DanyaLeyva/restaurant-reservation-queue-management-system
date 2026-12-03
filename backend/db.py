@@ -33,7 +33,7 @@ def get_connection():
 
     return pyodbc.connect(connection_string, timeout=30)
 
-def save_guest_reservation(customer_name, customer_phone, party_size, reservation_time,):
+def save_guest_reservation(customer_name, customer_phone, party_size, reservation_time, reservation_status):
     with closing(get_connection()) as connection:
         connection.autocommit = False
 
@@ -60,9 +60,10 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                         WHERE reservation.tableID = restaurant_tables.tableID
                         AND reservation_time >= ?
                         AND reservation_time < ?
+                        AND reservation_status = ?
                         )
                     
-                    """, (party_size, hourly_block_start, hourly_block_end)
+                    """, (party_size, hourly_block_start, hourly_block_end, reservation_status)
                 )
 
                 tables = [
@@ -121,8 +122,8 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     FROM dbo.reservation
                     WHERE customerID = ?
                     AND CAST(reservation_time as DATE) = CAST(? as DATE)
-                    AND reservation_status = 'confirmed'
-                    """, (customer_id, reservation_time)
+                    AND reservation_status = ?
+                    """, (customer_id, reservation_time, reservation_status)
                     )
 
                 # Possible improvement: have a column in dbo.reservations indicating if the reservation is cancelled or accepted
@@ -142,11 +143,12 @@ def save_guest_reservation(customer_name, customer_phone, party_size, reservatio
                     customerID,
                     partySize,
                     reservation_time,
-                    tableID
+                    tableID,
+                    reservation_status
                 )
                 OUTPUT INSERTED.reservationID
-                VALUES (?, ?, ?, ?)    
-                """, (customer_id, party_size, reservation_time, table_id,),
+                VALUES (?, ?, ?, ?, ?)    
+                """, (customer_id, party_size, reservation_time, table_id, reservation_status),
                 )
 
                 reservation_id = cursor.fetchone()[0]
