@@ -33,7 +33,7 @@ function StaffLogin({ onLogin }) {
 
     // TODO: Replace demo credentials with backend authentication.
     if (username === "admin" && password === "1234") {
-      onLogin();
+      onLogin(username);
     } else {
       alert("Incorrect username or password.");
     }
@@ -70,10 +70,10 @@ function StaffLogin({ onLogin }) {
     </section>
   );
 }
-function StaffPage() {
-  const [activeTab, setActiveTab] = useState("reservations");
+
+function StaffPage({ activeTab, staffLoggedIn, staffName, onLogin }) {
   const [reservations, setReservations] = useState([]);
-  const [showLogin, setShowLogin] = useState(true);
+  const showLogin = !staffLoggedIn;
 
   const [reservationsLoading, setReservationsLoading] = useState(true);
   const [reservationsError, setReservationsError] = useState("");
@@ -395,38 +395,19 @@ function StaffPage() {
     .filter((table) => table.status === "available")
     .reduce((total, table) => total + table.capacity, 0);
 
-  /*
   if (showLogin) {
-    return <StaffLogin />;
-  }*/
-
-  if (showLogin) {
-    return <StaffLogin onLogin={() => setShowLogin(false)} />;
+    return <StaffLogin onLogin={onLogin} />;
   }
+
   return (
     <section className="staff-page">
       <h1>Staff Dashboard</h1>
-      <button type="button" onClick={() => setShowLogin(true)}>
-        Log Out
-      </button>
-      <p>Manage reservations, the waitlist, and restaurant tables.</p>
-      <div className="staff-tabs">
-        <button type="button" onClick={() => setActiveTab("reservations")}>
-          Reservations
-        </button>
-
-        <button type="button" onClick={() => setActiveTab("waitlist")}>
-          Waitlist
-        </button>
-
-        <button type="button" onClick={() => setActiveTab("floor-plan")}>
-          Floor Plan
-        </button>
-      </div>
+      <h2>
+        Welcome, {staffName.charAt(0).toUpperCase() + staffName.slice(1)}!
+      </h2>
       {activeTab === "reservations" && (
         <div>
-          <h2>Reservations</h2>
-          <p>View and manage upcoming customer reservations.</p>
+          <h3>View and manage upcoming customer reservations.</h3>
 
           {reservationsError && <p role="alert">{reservationsError}</p>}
 
@@ -436,38 +417,51 @@ function StaffPage() {
             !reservationsError &&
             reservations.length === 0 && <p> No reservations available</p>}
 
+          {/* Staff Reservation Table */}
           {!reservationsLoading && reservations.length > 0 && (
-            <div className="reservation-list">
-              {reservations.map((reservation) => (
-                <div
-                  className="reservation-card"
-                  key={reservation.reservation_id}
-                >
-                  <h3>{reservation.customer_name}</h3>
+            <div className="reservation-table-container">
+              <table className="reservation-table">
+                {/* Reservation Table Headings */}
+                <thead>
+                  <tr>
+                    <th>Guest Name</th>
+                    <th>Reservation #</th>
+                    <th>Phone Number</th>
+                    <th>Party Size</th>
+                    <th>Date & Time</th>
+                    <th>Status</th>
+                    <th>Table</th>
+                  </tr>
+                </thead>
 
-                  <p>Reservation Number: {reservation.reservation_id}</p>
-                  <p>Phone: {reservation.customer_phone}</p>
-                  <p>Party Size: {reservation.party_size}</p>
-
-                  <p>
-                    Date & Time:{" "}
-                    {reservation.reservation_time
-                      ? new Date(reservation.reservation_time).toLocaleString()
-                      : "Not specified"}
-                  </p>
-
-                  <p>Status: {reservation.status}</p>
-                  <p>Table: {reservation.table_id ?? "Not assigned"}</p>
-                </div>
-              ))}
+                {/* Reservation Data */}
+                <tbody>
+                  {reservations.map((reservation) => (
+                    <tr key={reservation.reservation_id}>
+                      <td>{reservation.customer_name}</td>
+                      <td>#{reservation.reservation_id}</td>
+                      <td>{reservation.customer_phone}</td>
+                      <td>{reservation.party_size}</td>
+                      <td>
+                        {reservation.reservation_time
+                          ? new Date(
+                              reservation.reservation_time,
+                            ).toLocaleString()
+                          : "Not specified"}
+                      </td>
+                      <td>{reservation.status || "Not provided"}</td>
+                      <td>{reservation.table_id ?? "Not assigned"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
       )}
       {activeTab === "waitlist" && (
         <div>
-          <h2>Waitlist</h2>
-          <p>View customers currently waiting for a table.</p>
+          <h3>View customers currently waiting for a table.</h3>
           {waitlistError && <p role="alert">{waitlistError}</p>}
 
           {waitlistLoading && <p>Loading waitlist...</p>}
@@ -547,8 +541,7 @@ function StaffPage() {
 
       {activeTab === "floor-plan" && (
         <div>
-          <h2>Floor Plan</h2>
-          <p>View restaurant tables and their availability.</p>
+          <h3>View restaurant tables and their availability.</h3>
           {tablesError && <p role="alert">{tablesError}</p>}
 
           {tablesLoading && <p>Loading restaurant tables...</p>}

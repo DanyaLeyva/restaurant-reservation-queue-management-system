@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Shippori+Mincho:wght@400;500;600&display=swap');
 .root{
   font-family: 'Times New Roman', Times, serif;
   color: #344538;
@@ -20,6 +21,13 @@ body {
 
 h1,h2,h3 {
   color: #344538;
+}
+
+/* Global Heading Typography and Color */
+h1, h2, h3 {
+  font-family: 'Shippori Mincho', serif;
+  font-weight: 400;
+  color: #4D211B;
 }
 
 

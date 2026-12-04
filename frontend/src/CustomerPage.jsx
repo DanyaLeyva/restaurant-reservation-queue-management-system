@@ -435,29 +435,41 @@ function CustomerPage() {
   // GET /api/reservations?customer_phone=...
   return (
     <section className="customer-page">
+      {/* Customer Navigation Tabs */}
       <div className="customer-tabs">
-        <button type="button" onClick={() => setActiveTab("reservation")}>
+        <button
+          type="button"
+          className={activeTab === "reservation" ? "active" : ""}
+          onClick={() => setActiveTab("reservation")}
+        >
           Make a Reservation
         </button>
 
-        <button type="button" onClick={() => setActiveTab("waitlist")}>
+        <button
+          type="button"
+          className={activeTab === "waitlist" ? "active" : ""}
+          onClick={() => setActiveTab("waitlist")}
+        >
           Join Waitlist
         </button>
 
-        <button type="button" onClick={() => setActiveTab("my-reservations")}>
+        <button
+          type="button"
+          className={activeTab === "my-reservations" ? "active" : ""}
+          onClick={() => setActiveTab("my-reservations")}
+        >
           My Reservations
         </button>
       </div>
 
       {activeTab === "reservation" && (
         <div>
-          <h1>Make a Reservation</h1>
-          <p>Fill out the information below to request a table.</p>
-          <p>
+          <h4>Fill out the information below to request a table.</h4>
+          <h4>
             Reservations for parties of 1–8 guests are automatically confirmed
             based on table availability. If no suitable table is available, you
             may select another time or join the waitlist..{" "}
-          </p>
+          </h4>
 
           <form onSubmit={handleSubmit}>
             <label htmlFor="customer_name">Full Name</label>
@@ -531,8 +543,7 @@ function CustomerPage() {
       )}
       {activeTab === "waitlist" && (
         <div>
-          <h1>Join Waitlist</h1>
-          <p>Enter your information to join our waitlist.</p>
+          <h4>Enter your information to join our waitlist.</h4>
 
           <form onSubmit={handleWaitlistSubmit}>
             <label htmlFor="waitlist_name">Full Name</label>
@@ -619,8 +630,7 @@ function CustomerPage() {
 
       {activeTab === "my-reservations" && (
         <div>
-          <h1>My Reservations</h1>
-          <p>Enter your phone number to find your reservations</p>
+          <h4>Enter your phone number to find your reservations</h4>
           <form onSubmit={handleReservationSearch}>
             <label htmlFor="search_phone"> Phone Number</label>
             <input

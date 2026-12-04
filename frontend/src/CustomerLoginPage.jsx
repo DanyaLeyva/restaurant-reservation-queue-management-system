@@ -194,13 +194,16 @@ function CustomerRegister({ onLogin }) {
   );
 }
 
-function CustomerLoginPage() {
+function CustomerLoginPage({ onLogin }) {
   const [activeTab, setActiveTab] = useState("login");
 
   return (
     <section className="customer-page">
       {activeTab === "login" && (
-        <CustomerLogin onSignUp={() => setActiveTab("register")} />
+        <CustomerLogin
+          onSignUp={() => setActiveTab("register")}
+          onLogin={onLogin}
+        />
       )}
 
       {activeTab === "register" && (
