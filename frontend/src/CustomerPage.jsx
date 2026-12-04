@@ -183,47 +183,63 @@ function CustomerPage() {
   const waitlistId = myWaitlistEntry?.waitlist_id;
   const waitlistStatus = myWaitlistEntry?.status;
 
+  const [tableReady, setTableReady] = useState(false);
+   
   useEffect(() => {
-    if (!waitlistId || waitlistStatus === "cancelled") return;
+    if (!waitlistId || waitlistStatus !== "waiting") return;
+  
+    let stopped = false;
+    let timer;
+  
+      async function checkTableStatus() {
+        try {
+          const response = await fetch(`http://localhost:5000/api/waitlist/${waitlistId}/status`, { cache: "no-store" });
+          
+          if (!response.ok) {
+            throw new Error("Unable to check waitlist status");
+          }
+          
+          const data = await response.json();
+          
+          if (stopped) return;
+  
+          if (data.status === "notified") {
+            setMyWaitlistEntry((previous) =>
+              previous?.waitlist_id === waitlistId
+                ? {...previous, status: "notified"}
+                :previous
+          );
+            setTableReady(true);
+            return;
+          }
 
-    const controller = new AbortController();
+          if (data.status === "cancelled" || data.status === "seated") {
+            setMyWaitlistEntry((previous) =>
+             previous?.waitlist_id === waitlistId
+                ? {...previous, status: data.status}
+                :previous
+          );
+            return;
+          }
 
-    async function checkWaitlistStatus() {
-      try {
-        const response = await fetch(
-          `http://localhost:5000/api/waitlist/${waitlistId}/status`,
-          {
-            signal: controller.signal,
-            cache: "no-store",
-          },
-        );
+          timer = setTimeout(checkTableStatus, 5000);
 
-        if (!response.ok) return;
+        } catch (error) {
+          if (stopped) return;
 
-        const result = await readApiResponse(response);
+          console.error("Waitlist notification check failed:", error);
 
-        setMyWaitlistEntry((previous) =>
-          previous?.waitlist_id === waitlistId &&
-          previous.status !== "cancelled"
-            ? { ...previous, status: result.status }
-            : previous,
-        );
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          console.error("Unable to check waitlist status:", error);
+          timer = setTimeout(checkTableStatus, 5000);
         }
       }
-    }
-
-    checkWaitlistStatus();
-
-    const interval = setInterval(checkWaitlistStatus, 15000);
-
-    return () => {
-      clearInterval(interval);
-      controller.abort();
-    };
-  }, [waitlistId, waitlistStatus]);
+  
+      checkTableStatus();
+      
+      return () => {
+        stopped = true;
+        clearTimeout(timer);
+      };
+    }, [waitlistId, waitlistStatus]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -677,6 +693,28 @@ function CustomerPage() {
       {activeTab === "register" && (
         <CustomerRegister onLogin={() => setActiveTab("login")} />
       )}
+
+      {/* Notifcation pop up - Alejandro */}
+      {tableReady && (
+        <div className="table-ready-overlay">
+          <div
+            className="table-ready-popup"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="table-ready-title"
+            aria-describedby="table-ready-description"
+          >
+            <h2 id="table-ready-title">Your table is ready!</h2>
+            <p id="table-ready-description">
+              Please come to the host stand. We're ready to seat you!
+            </p>
+            <button type="button" onClick={() => setTableReady(false)}>
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
     </section>
   );
 }
