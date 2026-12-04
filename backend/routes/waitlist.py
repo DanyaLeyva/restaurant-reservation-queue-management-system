@@ -357,7 +357,7 @@ def assign_table(waitlist_id):
     
     table_id = data.get("table_id")
 
-    if table_id is not int or table_id <= 0:
+    if type(table_id) is not int or table_id <= 0:
         return jsonify({
             "error": "Invalid table ID"
         }), 400
