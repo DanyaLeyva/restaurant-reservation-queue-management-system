@@ -323,4 +323,31 @@ button:disabled {
   opacity: 0.85;
 }
 
-
+/* Alejandro Table Ready Pop to Customer side */
+.table-ready-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+.table-ready-popup {
+  width: min(90vw, 400px);
+  padding: 30px;
+  border-radius: 14px;
+  background: #fff;
+  color: #222;
+  text-align: center;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+}
+.table-ready-popup h2 { color: #344538; }
+.table-ready-popup button {
+  background: #344538;
+  color: #fff;
+  border: 0;
+  padding: 12px 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
