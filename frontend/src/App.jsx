@@ -29,6 +29,12 @@ function App() {
             <>
               {/* Customer Dashboard Navigation */}
               <button
+                className={dashboardTab === "upcoming" ? "active" : ""}
+                onClick={() => setDashboardTab("upcoming")}
+              >
+                Upcoming Reservations
+              </button>
+              <button
                 className={dashboardTab === "reservation" ? "active" : ""}
                 onClick={() => setDashboardTab("reservation")}
               >
@@ -153,9 +159,21 @@ function App() {
           />
         )}
 
+        {/* Display customer dashboard and booking forms */}
         {customer && (
-          <CustomerDashboard customer={customer} activeTab={dashboardTab} />
+          <>
+            {(dashboardTab === "upcoming" || dashboardTab === "history") && (
+              <CustomerDashboard customer={customer} activeTab={dashboardTab} />
+            )}
+
+            <CustomerPage
+              key={customer.customer_id}
+              customer={customer}
+              dashboardTab={dashboardTab}
+            />
+          </>
         )}
+
         {page === "staff" && (
           <StaffPage
             activeTab={dashboardTab}

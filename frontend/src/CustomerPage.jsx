@@ -159,19 +159,22 @@ function formatPhoneNumber(value) {
   return digits;
 }
 
-function CustomerPage() {
+function CustomerPage({ customer = null, dashboardTab = null }) {
+  // Prefill reservation information for logged-in customers
   const [reservation, setReservation] = useState({
-    customer_name: "",
-    customer_phone: "",
+    customer_name: customer?.customer_name || "",
+    customer_phone: formatPhoneNumber(customer?.customer_phone || ""),
     party_size: "",
     reservation_time: "",
   });
+  // Use dashboard navigation when the customer is logged in
+  const [guestTab, setActiveTab] = useState("reservation");
+  const activeTab = customer ? dashboardTab : guestTab;
 
-  const [activeTab, setActiveTab] = useState("reservation");
-
+  // Prefill waitlist information for logged-in customers
   const [waitlist, setWaitlist] = useState({
-    customer_name: "",
-    customer_phone: "",
+    customer_name: customer?.customer_name || "",
+    customer_phone: formatPhoneNumber(customer?.customer_phone || ""),
     party_size: "",
   });
 
@@ -184,62 +187,64 @@ function CustomerPage() {
   const waitlistStatus = myWaitlistEntry?.status;
 
   const [tableReady, setTableReady] = useState(false);
-   
+
   useEffect(() => {
     if (!waitlistId || waitlistStatus !== "waiting") return;
-  
+
     let stopped = false;
     let timer;
-  
-      async function checkTableStatus() {
-        try {
-          const response = await fetch(`http://localhost:5000/api/waitlist/${waitlistId}/status`, { cache: "no-store" });
-          
-          if (!response.ok) {
-            throw new Error("Unable to check waitlist status");
-          }
-          
-          const data = await response.json();
-          
-          if (stopped) return;
-  
-          if (data.status === "notified") {
-            setMyWaitlistEntry((previous) =>
-              previous?.waitlist_id === waitlistId
-                ? {...previous, status: "notified"}
-                :previous
-          );
-            setTableReady(true);
-            return;
-          }
 
-          if (data.status === "cancelled" || data.status === "seated") {
-            setMyWaitlistEntry((previous) =>
-             previous?.waitlist_id === waitlistId
-                ? {...previous, status: data.status}
-                :previous
-          );
-            return;
-          }
+    async function checkTableStatus() {
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/waitlist/${waitlistId}/status`,
+          { cache: "no-store" },
+        );
 
-          timer = setTimeout(checkTableStatus, 5000);
-
-        } catch (error) {
-          if (stopped) return;
-
-          console.error("Waitlist notification check failed:", error);
-
-          timer = setTimeout(checkTableStatus, 5000);
+        if (!response.ok) {
+          throw new Error("Unable to check waitlist status");
         }
+
+        const data = await response.json();
+
+        if (stopped) return;
+
+        if (data.status === "notified") {
+          setMyWaitlistEntry((previous) =>
+            previous?.waitlist_id === waitlistId
+              ? { ...previous, status: "notified" }
+              : previous,
+          );
+          setTableReady(true);
+          return;
+        }
+
+        if (data.status === "cancelled" || data.status === "seated") {
+          setMyWaitlistEntry((previous) =>
+            previous?.waitlist_id === waitlistId
+              ? { ...previous, status: data.status }
+              : previous,
+          );
+          return;
+        }
+
+        timer = setTimeout(checkTableStatus, 5000);
+      } catch (error) {
+        if (stopped) return;
+
+        console.error("Waitlist notification check failed:", error);
+
+        timer = setTimeout(checkTableStatus, 5000);
       }
-  
-      checkTableStatus();
-      
-      return () => {
-        stopped = true;
-        clearTimeout(timer);
-      };
-    }, [waitlistId, waitlistStatus]);
+    }
+
+    checkTableStatus();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [waitlistId, waitlistStatus]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -452,31 +457,33 @@ function CustomerPage() {
   return (
     <section className="customer-page">
       {/* Customer Navigation Tabs */}
-      <div className="customer-tabs">
-        <button
-          type="button"
-          className={activeTab === "reservation" ? "active" : ""}
-          onClick={() => setActiveTab("reservation")}
-        >
-          Make a Reservation
-        </button>
+      {!customer && (
+        <div className="customer-tabs">
+          <button
+            type="button"
+            className={activeTab === "reservation" ? "active" : ""}
+            onClick={() => setActiveTab("reservation")}
+          >
+            Make a Reservation
+          </button>
 
-        <button
-          type="button"
-          className={activeTab === "waitlist" ? "active" : ""}
-          onClick={() => setActiveTab("waitlist")}
-        >
-          Join Waitlist
-        </button>
+          <button
+            type="button"
+            className={activeTab === "waitlist" ? "active" : ""}
+            onClick={() => setActiveTab("waitlist")}
+          >
+            Join Waitlist
+          </button>
 
-        <button
-          type="button"
-          className={activeTab === "my-reservations" ? "active" : ""}
-          onClick={() => setActiveTab("my-reservations")}
-        >
-          My Reservations
-        </button>
-      </div>
+          <button
+            type="button"
+            className={activeTab === "my-reservations" ? "active" : ""}
+            onClick={() => setActiveTab("my-reservations")}
+          >
+            My Reservations
+          </button>
+        </div>
+      )}
 
       {activeTab === "reservation" && (
         <div>
@@ -495,6 +502,7 @@ function CustomerPage() {
               name="customer_name"
               placeholder="Jane Doe"
               value={reservation.customer_name}
+              readOnly={Boolean(customer)}
               onChange={handleChange}
               required
             />
@@ -510,6 +518,7 @@ function CustomerPage() {
               title="Enter a 10-digit phone number"
               placeholder="(123) 456-6789"
               value={reservation.customer_phone}
+              readOnly={Boolean(customer)}
               onChange={(event) => {
                 setReservation({
                   ...reservation,
@@ -569,6 +578,7 @@ function CustomerPage() {
               name="customer_name"
               placeholder="Jhon Doe"
               value={waitlist.customer_name}
+              readOnly={Boolean(customer)}
               onChange={handleWaitlistChange}
               required
             />
@@ -584,6 +594,7 @@ function CustomerPage() {
               title="Enter a 10-digit phone number"
               placeholder="(123) 456-6789"
               value={waitlist.customer_phone}
+              readOnly={Boolean(customer)}
               onChange={(event) => {
                 setWaitlist({
                   ...waitlist,
@@ -714,7 +725,6 @@ function CustomerPage() {
           </div>
         </div>
       )}
-
     </section>
   );
 }

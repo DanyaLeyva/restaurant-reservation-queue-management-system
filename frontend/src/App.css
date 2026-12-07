@@ -953,3 +953,325 @@ button:hover {
   border-radius: 8px;
   cursor: pointer;
 }
+/* ========================================
+   ARCHITECTURAL RESTAURANT FLOOR PLAN
+   ======================================== */
+
+/* Availability legend */
+.floor-legend {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 25px 0;
+}
+
+.floor-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.floor-legend span::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+}
+
+.legend-available::before {
+  background: #f0f8f2;
+  border: 2px solid #4c956c;
+}
+
+.legend-occupied::before {
+  background: #fff2f2;
+  border: 2px solid #c65b5b;
+}
+
+/* Restaurant walls and interior */
+.restaurant-floor {
+  position: relative;
+  width: 100%;
+  max-width: 1000px;
+  min-height: 680px;
+  margin: 30px auto;
+  background: #E5D8C7;
+  border: 5px solid #4D211B;
+  box-sizing: border-box;
+}
+
+/* Booth seating along the left wall */
+.booth-bench {
+  position: absolute;
+  top: 5%;
+  left: 3%;
+  width: 5%;
+  height: 72%;
+  background: #968371;
+  border: 1px solid #796654;
+}
+
+/* Central walkway */
+.floor-walkway {
+  position: absolute;
+  left: 30%;
+  top: 5%;
+  height: 72%;
+  width: 9%;
+  border-left: 1px dashed #968371;
+  border-right: 1px dashed #968371;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #796654;
+}
+
+/* Restaurant facilities */
+.host-stand,
+.service-station {
+  position: absolute;
+  background: #C8B9A7;
+  border: 1px solid #968371;
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.host-stand {
+  left: 3%;
+  bottom: 9%;
+  width: 22%;
+}
+
+.service-station {
+  right: 5%;
+  bottom: 4%;
+  width: 49%;
+}
+
+.floor-entrance {
+  position: absolute;
+  bottom: -5px;
+  left: 5%;
+  width: 18%;
+  padding: 6px;
+  background: #E5D8C7;
+  text-align: center;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+/* Individual restaurant tables */
+.floor-table {
+  position: absolute;
+  width: 17%;
+  cursor: pointer;
+  outline-offset: 4px;
+}
+
+.floor-table-surface {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 65px;
+  border: 2px solid #968371;
+  background: #D9CBB9;
+  color: #344538;
+  box-sizing: border-box;
+}
+
+.floor-table-surface strong {
+  font-size: 15px;
+}
+
+.floor-table-surface span {
+  font-size: 12px;
+}
+
+/* Preserve original availability colors */
+.floor-table.available .floor-table-surface {
+  background: #f0f8f2;
+  border-color: #4c956c;
+}
+
+.floor-table.occupied .floor-table-surface {
+  background: #fff2f2;
+  border-color: #c65b5b;
+}
+
+/* Chairs around each table */
+.floor-chairs {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 4px;
+  padding: 4px;
+}
+
+.floor-chair {
+  width: 22px;
+  height: 15px;
+  background: #B5A18C;
+  border: 1px solid #968371;
+  border-radius: 2px;
+}
+
+/* Four-person tables */
+.table-position-1 {
+  top: 7%;
+  left: 46%;
+}
+
+.table-position-2 {
+  top: 7%;
+  left: 75%;
+}
+
+.table-position-3 {
+  top: 32%;
+  left: 46%;
+}
+
+.table-position-4 {
+  top: 32%;
+  left: 75%;
+}
+
+/* Two-person booth tables */
+.table-position-5,
+.table-position-6,
+.table-position-7,
+.table-position-8 {
+  left: 10%;
+  width: 15%;
+}
+
+.table-position-5 {
+  top: 5%;
+}
+
+.table-position-6 {
+  top: 24%;
+}
+
+.table-position-7 {
+  top: 43%;
+}
+
+.table-position-8 {
+  top: 62%;
+}
+
+/* Eight-person tables */
+.table-position-9 {
+  top: 60%;
+  left: 42%;
+  width: 24%;
+}
+
+.table-position-10 {
+  top: 60%;
+  left: 71%;
+  width: 24%;
+}
+
+/* Table information popup */
+.floor-table-details {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 210px;
+  padding: 16px;
+  background: #D9CBB9;
+  border: 1px solid #968371;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  color: #4D211B;
+  z-index: 20;
+}
+
+.floor-table:hover,
+.floor-table:focus-within {
+  z-index: 30;
+}
+
+.floor-table:hover .floor-table-details,
+.floor-table:focus-within .floor-table-details {
+  display: block;
+}
+
+.floor-table-details h3 {
+  margin: 0 0 10px;
+}
+
+.floor-table-details p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+
+.floor-table-details button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Responsive floor plan */
+@media (max-width: 700px) {
+  .restaurant-floor {
+    min-height: 600px;
+  }
+
+  .floor-table-surface strong {
+    font-size: 12px;
+  }
+
+  .floor-table-surface span {
+    font-size: 10px;
+  }
+
+  .floor-chair {
+    width: 12px;
+    height: 10px;
+  }
+
+  .host-stand,
+  .service-station {
+    font-size: 10px;
+    padding: 8px;
+  }
+
+  .floor-table-details {
+    width: 150px;
+  }
+
+  .table-position-2 .floor-table-details,
+  .table-position-4 .floor-table-details,
+  .table-position-10 .floor-table-details {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+/* Guest information inside the floor plan popup */
+.floor-guest-info {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.floor-guest-info hr {
+  border: none;
+  border-top: 1px solid #968371;
+  margin: 12px 0;
+}
+
+.floor-table-details {
+  max-height: 320px;
+  overflow-y: auto;
+}

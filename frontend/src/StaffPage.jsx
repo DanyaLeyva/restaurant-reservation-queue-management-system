@@ -459,92 +459,119 @@ function StaffPage({ activeTab, staffLoggedIn, staffName, onLogin }) {
           )}
         </div>
       )}
+      {/* Staff Waitlist Dashboard */}
       {activeTab === "waitlist" && (
         <div>
           <h3>View customers currently waiting for a table.</h3>
-          {waitlistError && <p role="alert">{waitlistError}</p>}
 
+          {/* Display loading and error messages */}
+          {waitlistError && <p role="alert">{waitlistError}</p>}
           {waitlistLoading && <p>Loading waitlist...</p>}
+
           {waitlistLoading || waitlistError ? null : waitlist.length === 0 ? (
             <p>No customers currently waiting for a table.</p>
           ) : (
-            <div className="waitlist-list">
-              {waitlist.map((customer, index) => (
-                <div className="waitlist-card" key={customer.waitlist_id}>
-                  <h3>{customer.customer_name}</h3>
-                  <p>Queue Position: {index + 1}</p>
-                  <p>Phone: {customer.customer_phone}</p>
-                  <p>Party Size: {customer.party_size}</p>
-                  <p>Status: {customer.status}</p>
-                  {customer.table_id && (
-                    <p>Assigned Table: {customer.table_id}</p>
-                  )}
+            <div className="reservation-table-container">
+              <table className="reservation-table">
+                {/* Waitlist table headings */}
+                <thead>
+                  <tr>
+                    <th>Queue Position</th>
+                    <th>Guest Name</th>
+                    <th>Phone Number</th>
+                    <th>Party Size</th>
+                    <th>Status</th>
+                    <th>Assigned Table</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
 
-                  {customer.status === "waiting" &&
-                    customer.table_id != null && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleNotifyCustomer(customer.waitlist_id)
-                        }
-                      >
-                        Notify Customer
-                      </button>
-                    )}
+                {/* Display customer waitlist information */}
+                <tbody>
+                  {waitlist.map((customer, index) => (
+                    <tr key={customer.waitlist_id}>
+                      <td>{index + 1}</td>
+                      <td>{customer.customer_name}</td>
+                      <td>{customer.customer_phone}</td>
+                      <td>{customer.party_size}</td>
+                      <td>{customer.status}</td>
+                      <td>{customer.table_id ?? "Not assigned"}</td>
 
-                  {customer.status === "waiting" &&
-                    customer.table_id == null && (
-                      <div className="table-assignment">
-                        <label htmlFor={`table-${customer.waitlist_id}`}>
-                          Assign Table
-                        </label>
+                      <td>
+                        {/* Notify customer when a table is assigned */}
+                        {customer.status === "waiting" &&
+                          customer.table_id != null && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleNotifyCustomer(customer.waitlist_id)
+                              }
+                            >
+                              Notify Customer
+                            </button>
+                          )}
 
-                        <select
-                          id={`table-${customer.waitlist_id}`}
-                          defaultValue=""
-                          onChange={(event) => {
-                            if (event.target.value) {
-                              handleAssignTable(
-                                customer.waitlist_id,
-                                event.target.value,
-                              );
-                            }
-                          }}
-                        >
-                          <option value="" disabled>
-                            Select an available table
-                          </option>
-
-                          {tables
-                            .filter(
-                              (table) =>
-                                table.status === "available" &&
-                                table.capacity >= Number(customer.party_size),
-                            )
-                            .map((table) => (
-                              <option
-                                key={table.table_id}
-                                value={table.table_id}
-                              >
-                                Table {table.table_id} — {table.capacity} seats
+                        {/* Manually assign an available table */}
+                        {customer.status === "waiting" &&
+                          customer.table_id == null && (
+                            <select
+                              aria-label={`Assign table to ${customer.customer_name}`}
+                              value=""
+                              onChange={(event) => {
+                                if (event.target.value) {
+                                  handleAssignTable(
+                                    customer.waitlist_id,
+                                    event.target.value,
+                                  );
+                                }
+                              }}
+                            >
+                              <option value="" disabled>
+                                Assign Table
                               </option>
-                            ))}
-                        </select>
-                      </div>
-                    )}
-                </div>
-              ))}
+
+                              {/* Only display suitable available tables */}
+                              {tables
+                                .filter(
+                                  (table) =>
+                                    table.status === "available" &&
+                                    table.capacity >=
+                                      Number(customer.party_size),
+                                )
+                                .map((table) => (
+                                  <option
+                                    key={table.table_id}
+                                    value={table.table_id}
+                                  >
+                                    Table {table.table_id} — {table.capacity}{" "}
+                                    seats
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+
+                        {/* No action for customers no longer waiting */}
+                        {customer.status !== "waiting" && "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
       )}
 
+      {/* Architectural Restaurant Floor Plan */}
       {activeTab === "floor-plan" && (
         <div>
           <h3>View restaurant tables and their availability.</h3>
-          {tablesError && <p role="alert">{tablesError}</p>}
 
+          {/* Display loading and connection errors */}
+          {tablesError && <p role="alert">{tablesError}</p>}
           {tablesLoading && <p>Loading restaurant tables...</p>}
+
+          {/* Restaurant capacity summary */}
           {!tablesLoading && !tablesError && (
             <div className="capacity-summary">
               <p>Total Tables: {totalTables}</p>
@@ -557,26 +584,135 @@ function StaffPage({ activeTab, staffLoggedIn, staffName, onLogin }) {
           {tablesLoading || tablesError ? null : tables.length === 0 ? (
             <p>No table information available.</p>
           ) : (
-            <div className="table-list">
-              {tables.map((table) => (
-                <div
-                  className={`table-card ${table.status}`}
-                  key={table.table_id}
-                >
-                  <h3>Table {table.table_id}</h3>
-                  <p>Capacity: {table.capacity} guests</p>
-                  <p>Status: {table.status}</p>
-                  <button
-                    type="button"
-                    onClick={() => handleTableStatus(table.table_id)}
+            <>
+              {/* Table availability legend */}
+              <div className="floor-legend">
+                <span className="legend-available">Unassigned</span>
+                <span className="legend-occupied">Assigned</span>
+              </div>
+
+              {/* Architectural restaurant layout */}
+              <div className="restaurant-floor">
+                <div className="booth-bench"></div>
+                <div className="floor-walkway">Walkway</div>
+                <div className="host-stand">Host Stand</div>
+                <div className="service-station">Service Station</div>
+                <div className="floor-entrance">Entrance</div>
+
+                {/* Display actual tables from the database */}
+                {tables.map((table) => (
+                  <div
+                    className={`floor-table ${table.status} table-position-${table.table_id}`}
+                    key={table.table_id}
+                    tabIndex={0}
                   >
-                    {table.status === "available"
-                      ? "Mark as Occupied"
-                      : "Mark as Available"}
-                  </button>
-                </div>
-              ))}
-            </div>
+                    {/* Display chairs based on table capacity */}
+                    <div className="floor-chairs">
+                      {Array.from(
+                        { length: Math.ceil(table.capacity / 2) },
+                        (_, index) => (
+                          <span className="floor-chair" key={index}></span>
+                        ),
+                      )}
+                    </div>
+
+                    {/* Table surface */}
+                    <div className="floor-table-surface">
+                      <strong>Table {table.table_id}</strong>
+                      <span>
+                        {table.status === "available"
+                          ? "Unassigned"
+                          : table.status === "occupied"
+                            ? "Assigned"
+                            : table.status}
+                      </span>
+                    </div>
+
+                    {/* Chairs on the opposite side */}
+                    <div className="floor-chairs">
+                      {Array.from(
+                        { length: Math.floor(table.capacity / 2) },
+                        (_, index) => (
+                          <span className="floor-chair" key={index}></span>
+                        ),
+                      )}
+                    </div>
+
+                    {/* Table information displayed on hover or focus */}
+                    <div className="floor-table-details">
+                      <h3>Table {table.table_id}</h3>
+                      <p>Capacity: {table.capacity} guests</p>
+                      <p>Status: {table.status}</p>
+                      {/* Display reservation records associated with this table */}
+                      {reservations
+                        .filter(
+                          (reservation) =>
+                            Number(reservation.table_id) ===
+                              Number(table.table_id) &&
+                            new Date(reservation.reservation_time) >
+                              new Date() &&
+                            reservation.status?.toLowerCase() !== "cancelled",
+                        )
+                        .map((reservation) => (
+                          <div
+                            className="floor-guest-info"
+                            key={reservation.reservation_id}
+                          >
+                            <hr />
+                            <p>
+                              <strong>Upcoming Reservation</strong>
+                            </p>
+                            <p>Guest: {reservation.customer_name}</p>
+                            <p>Party Size: {reservation.party_size}</p>
+                            <p>
+                              Date & Time:{" "}
+                              {new Date(
+                                reservation.reservation_time,
+                              ).toLocaleString()}
+                            </p>
+                            <p>
+                              Status: {reservation.status || "Not provided"}
+                            </p>
+                          </div>
+                        ))}
+
+                      {/* Display active waitlist assignments */}
+                      {waitlist
+                        .filter(
+                          (customer) =>
+                            Number(customer.table_id) ===
+                              Number(table.table_id) &&
+                            ["waiting", "notified"].includes(customer.status),
+                        )
+                        .map((customer) => (
+                          <div
+                            className="floor-guest-info"
+                            key={customer.waitlist_id}
+                          >
+                            <hr />
+                            <p>
+                              <strong>Waitlist Assignment</strong>
+                            </p>
+                            <p>Guest: {customer.customer_name}</p>
+                            <p>Party Size: {customer.party_size}</p>
+                            <p>Status: {customer.status}</p>
+                          </div>
+                        ))}
+
+                      {/* Allow staff to manually update table status */}
+                      <button
+                        type="button"
+                        onClick={() => handleTableStatus(table.table_id)}
+                      >
+                        {table.status === "available"
+                          ? "Mark as Occupied"
+                          : "Mark as Available"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
       )}
