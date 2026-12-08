@@ -146,7 +146,7 @@ def lookup_reservation():
                             c.Name,
                             r.partySize,
                             r.reservation_time,
-                            r.tableID
+                            r.reservation_status
                         FROM dbo.reservation AS r
                         JOIN dbo.customer AS c
                             on c.customerID = r.customerID
@@ -163,7 +163,7 @@ def lookup_reservation():
             "reservation_time" : row[3].isoformat(
                 timespec = "minutes"
             ),
-            "table_id": row[4],
+            "status": row[4],
         }
         for row in rows
         ]
