@@ -920,38 +920,63 @@ button:hover {
 .customer-tabs button.active::after {
   background-color: #4D211B;
 }
-/* Alejandro's Table Ready Notification Popup */
+/* ========================================
+   TABLE READY NOTIFICATION POPUP
+   ======================================== */
+
 .table-ready-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(33, 23, 17, 0.65);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 9999;
+  padding: 20px;
 }
 
 .table-ready-popup {
-  width: min(90vw, 400px);
-  padding: 30px;
-  border-radius: 14px;
-  background: #fff;
-  color: #222;
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: 40px 32px;
+  border: 1px solid var(--bronze);
+  border-radius: 0;
+  background: var(--champagne);
+  color: var(--espresso);
   text-align: center;
-  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 35px rgba(33, 23, 17, 0.25);
 }
 
 .table-ready-popup h2 {
-  color: #344538;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 32px;
+  font-weight: 400;
+  color: var(--espresso);
+  margin: 0 0 20px;
+}
+
+.table-ready-popup p {
+  font-family: 'Manrope', sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 12px 0;
 }
 
 .table-ready-popup button {
-  background: #344538;
-  color: #fff;
-  border: 0;
-  padding: 12px 28px;
-  border-radius: 8px;
+  background: var(--espresso);
+  color: var(--champagne);
+  border: 1px solid var(--espresso);
+  padding: 14px 32px;
+  border-radius: 0;
+  margin-top: 24px;
   cursor: pointer;
+}
+
+.table-ready-popup button:hover {
+  background: var(--warm-brown);
+  color: var(--champagne);
 }
 /* ========================================
    ARCHITECTURAL RESTAURANT FLOOR PLAN
